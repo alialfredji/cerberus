@@ -1,83 +1,28 @@
-##### Using `humble CLI` and `make CLI`
--------
+# Cerberus
 
-Create `.env.local` variables, you find examples in `.env`. It is necessary for managing your cloud-formation distribution.
+Background workers that find Instagram profiles and posts and keep their data up to date, plus the AWS setup to run them.
 
+- Second version of Cerberus, written in 2019.
+- For anyone curious how a queue-based scraper was put together on AWS with Postgres and Docker.
 
-## Manage AWS cloud-formation stack
-* Provide stack environment variables in .env.local
-* `cf-stack/src/master.yml` contains full distribution configurations
-* `cf-stack/src/lib` contains EC2 library utils like ebs volumes, security groups, iam users and s3 buckets
-* `cf-stack/src/services` contains EC2 instances configurations. 
-* Check `scripts/stack.sh` for more commands
-- Deploy cf stack code artifacts to S3 bucket
-    ````
-    humble stack sync $ENV
-    ````
-* Create stack
-    ````
-    humble stack create $ENV
-    ````
-* Update stack
-    ````
-    humble stack update $ENV
-    ````
+Status: old, not maintained. Instagram has changed a lot since this was written, so the scrapers likely no longer work.
 
-## Deploy services to stack
-* Provide stack environment variables in .env.local
-* Check `scripts/deploy.sh` for more commands
+## How it works
 
-Deploy service code artifacts to S3 bucket created by cf-stack:
-```
->> humble deploy $SERVICE_NAME
-```
+- Each worker is a small Node.js service that takes jobs from a Postgres-backed queue ([fetchq](https://www.npmjs.com/package/fetchq)).
+- Workers: `discovery`, `first-blood`, `profile-builder`, `profile-tracker`, `post-tracker`.
+- A second Postgres database stores the results.
+- An AWS CloudFormation stack creates the EC2 machines, disks, security groups and S3 buckets.
+- Code is shipped to the machines through S3 and run with Docker Compose.
 
-## Manage PG EC2 instance
-* `./s3-pull.sh` fetches latest instance code artifacts from S3 bucket created by cf-stack
-* Check if PG disk is initialized
-    ````
-    make status
-    ````
-* Get more info about disk
-    ````
-    make info
-    ````
-* Mount disk to /docker-data
-    ```
-    make mount-disk
-    ```
-* Unmount disk from /docker-data
-    ````
-    make unmount-disk
-    ````
-* Start postgres machine
-    ```
-    make run-pg
-    ```
+## Repo layout
 
-## Change PG EC2 instance type
+- `cf-stack/`: CloudFormation templates and scripts to create or update the stack.
+- `dk-stacks/`: Docker Compose setups for each machine (queue database, storage database, workers).
+- `services/`: worker source code (`queue` and the newer `queue3`).
+- `scripts/`: helper scripts for the stack, deploys and login.
+- `.env`: example settings. Copy it to `.env.local` and fill in your own values.
 
-* Modify `cf-stack/src/master.yml`, stop all running services linked to PG and deploy
-* Login to machine and run:
-    ````
-    make unmount-disk
-    ````
-* Modify `cf-stack/src/master.yml`, change PG ec2 instance type and deploy
-* Login to machine and run:
-    ````
-     make mount-disk
-     make run-pg
-    ````
-## Change PG EBS volume
+## Docs
 
-* Modify cf-stack master.yml, stop all running services linked to PG and deploy
-* Login to machine and run:
-    ````
-    make unmount-disk
-    ````
-* Modify cf-stack master.yml, change PG ebs volume size (NOTE! only higher size than the previous is allowed) and deploy
-* Login to machine and run:
-    ````
-    make mount-disk
-    make run-pg
-    ````
+- [Operations](docs/operations.md): create and update the stack, deploy services, manage the Postgres machines and disks.
